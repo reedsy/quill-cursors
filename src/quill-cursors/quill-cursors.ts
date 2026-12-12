@@ -27,7 +27,7 @@ export default class QuillCursors {
   private _resizeObserver: ResizeObserver | null = null;
   private _touchTimerIds: ReturnType<typeof setTimeout>[] = [];
   private _quillListeners: Array<{event: string; wrapped: (...args: any[]) => void}> = [];
-  private _domListeners: Array<{target: HTMLElement; event: string; wrapped: EventListener}> = [];
+  private _domListeners: Array<() => void> = [];
 
   public constructor(quill: any, options: IQuillCursorsOptions = {}) {
     CursorHighlight.warnIfUnsupported();
@@ -106,7 +106,7 @@ export default class QuillCursors {
     this._touchTimerIds = [];
     this._quillListeners.forEach(({event, wrapped}) => this.quill.off(event, wrapped));
     this._quillListeners = [];
-    this._domListeners.forEach(({target, event, wrapped}) => target.removeEventListener(event, wrapped));
+    this._domListeners.forEach((remove) => remove());
     this._domListeners = [];
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
@@ -163,7 +163,7 @@ export default class QuillCursors {
       this.destroy();
     };
     target.addEventListener(event, wrapped, options);
-    this._domListeners.push({target, event, wrapped});
+    this._domListeners.push(() => target.removeEventListener(event, wrapped, options));
   }
 
   private _registerSelectionChangeListeners(): void {
@@ -185,7 +185,8 @@ export default class QuillCursors {
   }
 
   private _registerDomListeners(): void {
-    this._addDomListener(this._editor, 'scroll', this._onScroll, {passive: true});
+    // Scroll events from nested elements do not bubble to the editor.
+    this._addDomListener(this._editor, 'scroll', this._onScroll, {capture: true, passive: true});
     this._addDomListener(this._editor, 'touchstart', this._handleCursorTouch as EventListener, {passive: true});
   }
 
