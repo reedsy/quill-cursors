@@ -75,11 +75,11 @@ describe('QuillCursors', () => {
       expect(quill.addContainer).toHaveBeenCalledTimes(1);
     });
 
-    it('repositions carets and embed overlays on scroll, without rebuilding highlights', () => {
+    it.each(['editor', 'child'])('updates only caret and overlay positions on %s scroll', (target) => {
       const editor = quill.root;
       vi.spyOn(editor, 'addEventListener');
       const cursors = new QuillCursors(quill);
-      expect(editor.addEventListener).toHaveBeenCalledWith('scroll', expect.anything(), {passive: true});
+      expect(editor.addEventListener).toHaveBeenCalledWith('scroll', expect.anything(), {capture: true, passive: true});
 
       const cursor = cursors.createCursor('abc', 'Jane Bloggs', 'red');
       cursor.range = {index: 0, length: 1};
@@ -89,10 +89,11 @@ describe('QuillCursors', () => {
       vi.spyOn(cursor, 'updateEmbedSelections');
       vi.spyOn(cursor, 'setSelectionRange');
 
-      editor.dispatchEvent(new Event('scroll'));
+      const scroller = target === 'editor' ? editor : editor.appendChild(document.createElement('div'));
+      scroller.dispatchEvent(new Event('scroll'));
 
-      expect(cursor.updateCaret).toHaveBeenCalled();
-      expect(cursor.updateEmbedSelections).toHaveBeenCalled();
+      expect(cursor.updateCaret).toHaveBeenCalledTimes(1);
+      expect(cursor.updateEmbedSelections).toHaveBeenCalledTimes(1);
       expect(cursor.setSelectionRange).not.toHaveBeenCalled();
     });
 
@@ -916,16 +917,18 @@ describe('QuillCursors', () => {
       expect(() => cursors.destroy()).not.toThrow();
     });
 
-    it('removes the scroll listener', () => {
-      vi.spyOn(editor, 'removeEventListener');
+    it('stops listening to nested scroll events after destroy', () => {
+      const child = editor.appendChild(document.createElement('div'));
       cursors.destroy();
-      expect(editor.removeEventListener).toHaveBeenCalledWith('scroll', expect.anything());
+      quill.constructor.find.mockClear();
+      child.dispatchEvent(new Event('scroll'));
+      expect(quill.constructor.find).not.toHaveBeenCalled();
     });
 
     it('removes the touchstart listener', () => {
       vi.spyOn(editor, 'removeEventListener');
       cursors.destroy();
-      expect(editor.removeEventListener).toHaveBeenCalledWith('touchstart', expect.anything());
+      expect(editor.removeEventListener).toHaveBeenCalledWith('touchstart', expect.anything(), {passive: true});
     });
 
     it('does not toggle cursor flags when touchstart fires after destroy', () => {
@@ -1160,7 +1163,7 @@ describe('QuillCursors', () => {
         const removeListenerSpy = vi.spyOn(editor, 'removeEventListener');
         editor.dispatchEvent(new Event('scroll'));
         expect(localCursors.destroy).toHaveBeenCalled();
-        expect(removeListenerSpy).toHaveBeenCalledWith('scroll', expect.anything());
+        expect(removeListenerSpy).toHaveBeenCalledWith('scroll', expect.anything(), {capture: true, passive: true});
       });
 
       it('does not fire touchstart handler when quill.constructor.find returns null', () => {
