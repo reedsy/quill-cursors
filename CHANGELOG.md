@@ -1,3 +1,6 @@
+# 6.1.2
+- Reposition remote carets and embed overlays when an element inside the editor scrolls ([#118](https://github.com/reedsy/quill-cursors/pull/118))
+
 # 6.1.1
 - Fix the Sass deprecation warnings printed by the build ([#115](https://github.com/reedsy/quill-cursors/issues/115)); the emitted CSS is unchanged
 
