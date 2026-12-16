@@ -27,7 +27,7 @@ export default class QuillCursors {
   private _resizeObserver: ResizeObserver | null = null;
   private _touchTimerIds: ReturnType<typeof setTimeout>[] = [];
   private _quillListeners: Array<{event: string; wrapped: (...args: any[]) => void}> = [];
-  private _domListeners: Array<() => void> = [];
+  private readonly _domListenerController = new AbortController();
 
   public constructor(quill: any, options: IQuillCursorsOptions = {}) {
     CursorHighlight.warnIfUnsupported();
@@ -106,8 +106,7 @@ export default class QuillCursors {
     this._touchTimerIds = [];
     this._quillListeners.forEach(({event, wrapped}) => this.quill.off(event, wrapped));
     this._quillListeners = [];
-    this._domListeners.forEach((remove) => remove());
-    this._domListeners = [];
+    this._domListenerController.abort();
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     this._isObserving = false;
@@ -162,8 +161,7 @@ export default class QuillCursors {
       }
       this.destroy();
     };
-    target.addEventListener(event, wrapped, options);
-    this._domListeners.push(() => target.removeEventListener(event, wrapped, options));
+    target.addEventListener(event, wrapped, {...options, signal: this._domListenerController.signal});
   }
 
   private _registerSelectionChangeListeners(): void {
