@@ -87,7 +87,8 @@ The `quill-cursors` module has the following optional configuration:
 
   - `template` _string_: override the default HTML template used for a cursor (since v5, the selections element is only used for embed overlays and may be omitted)
   - `containerClass` _string_ (default: `ql-cursors`): the CSS class to add to the cursors container
-  - `hideDelayMs` _number_ (default: `3000`): number of milliseconds to show the username flag before hiding it
+  - `hideDelayMs` _number_ (default: `3000`): number of milliseconds to keep showing the username flag after the mouse leaves the caret, or after a tap away from it
+  - `touchHideDelayMs` _number_ (default: `hideDelayMs`): number of milliseconds to show the username flag after tapping near the caret on a touch screen
   - `hideSpeedMs` _number_ (default: `400`): the duration of the flag hiding animation in milliseconds
   - `selectionChangeSource` _string_ | _null_ (default: `api`): the event source to use when emitting `selection-change`
   - `transformOnTextChange` _boolean_ (default: `false`): attempt to locally infer cursor positions whenever the editor

@@ -3,6 +3,7 @@ export default interface IQuillCursorsOptions {
   containerClass?: string;
   selectionChangeSource?: string | null;
   hideDelayMs?: number;
+  touchHideDelayMs?: number;
   hideSpeedMs?: number;
   transformOnTextChange?: boolean;
   boundsContainer?: HTMLElement;
