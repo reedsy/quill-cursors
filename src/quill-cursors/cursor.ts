@@ -35,6 +35,7 @@ export default class Cursor {
   private _hideDelay!: string;
   private _hideSpeedMs!: number;
   private _positionFlag?: (flag: HTMLElement, caretRectangle: ClientRect, container: ClientRect) => void;
+  private _domListenerController = new AbortController();
   private readonly _highlight: ICursorHighlight;
 
   public constructor(id: string, name: string, color: string) {
@@ -75,8 +76,14 @@ export default class Cursor {
     this._selectionEl = selectionElement;
     this._caretEl = caretContainerElement;
     this._flagEl = flagElement;
+    this._domListenerController.abort();
+    this._domListenerController = new AbortController();
 
-    caretContainerElement.addEventListener('mouseover', this._setHoverState, {passive: true});
+    caretContainerElement.addEventListener(
+      'mouseover',
+      this._setHoverState,
+      {passive: true, signal: this._domListenerController.signal},
+    );
 
     return this._el;
   }
@@ -94,6 +101,7 @@ export default class Cursor {
   }
 
   public remove(): void {
+    this._domListenerController.abort();
     this._highlight.detach();
     this._el.remove();
   }
@@ -149,7 +157,11 @@ export default class Cursor {
   }
 
   private _setHoverState(): void {
-    document.addEventListener('mousemove', this._toggleOpenedCursor, {passive: true});
+    document.addEventListener(
+      'mousemove',
+      this._toggleOpenedCursor,
+      {passive: true, signal: this._domListenerController.signal},
+    );
   }
 
   private _toggleOpenedCursor(e: MouseEvent): void {
