@@ -130,7 +130,7 @@ export default class QuillCursors {
     clearTimeout(this._touchTimerId);
     this._touchTimerId = setTimeout(() => {
       cursorsAtTouch.forEach((cursor) => cursor.toggleFlag(false));
-    }, this.options.hideDelayMs);
+    }, this.options.touchHideDelayMs);
   };
 
   private _addQuillListener(event: string, handler: (...args: any[]) => void): void {
@@ -321,6 +321,7 @@ export default class QuillCursors {
   }
 
   private _setDefaults(options: IQuillCursorsOptions): IQuillCursorsResolvedOptions {
+    const hideDelayMs = QuillCursors._integerOr(options.hideDelayMs, QuillCursors.DEFAULTS.hideDelayMs);
     return {
       ...options,
       template: options.template || QuillCursors.DEFAULTS.template,
@@ -328,7 +329,8 @@ export default class QuillCursors {
       selectionChangeSource: options.selectionChangeSource === null ?
         null :
         options.selectionChangeSource || QuillCursors.DEFAULTS.selectionChangeSource,
-      hideDelayMs: QuillCursors._integerOr(options.hideDelayMs, QuillCursors.DEFAULTS.hideDelayMs),
+      hideDelayMs,
+      touchHideDelayMs: QuillCursors._integerOr(options.touchHideDelayMs, hideDelayMs),
       hideSpeedMs: QuillCursors._integerOr(options.hideSpeedMs, QuillCursors.DEFAULTS.hideSpeedMs),
       transformOnTextChange: !!options.transformOnTextChange,
     };

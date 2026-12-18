@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi, type Mock} from 'vitest
 import QuillCursors from './quill-cursors.js';
 import Cursor from './cursor.js';
 import CursorHighlight from './cursor-highlight.js';
+import IQuillCursorsOptions from './i-quill-cursors-options.js';
 
 const mockObserver = vi.fn();
 const mockDisconnect = vi.fn();
@@ -855,15 +856,13 @@ describe('QuillCursors', () => {
     describe('touch', () => {
       const nearCaret = {clientX: 110, clientY: 60};
       const farFromCaret = {clientX: 300, clientY: 60};
+      const touchHideDelayMs = 1000;
       let cursors: QuillCursors;
       let caret: Element;
 
       beforeEach(() => {
         vi.useFakeTimers();
-        cursors = new QuillCursors(quill);
-        cursors.createCursor('abc', 'Iron Man', 'red');
-        caret = quill.container.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
-        vi.spyOn(caret, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 20, 20));
+        setUpCursors({hideDelayMs: 0, touchHideDelayMs});
       });
 
       afterEach(() => {
@@ -890,22 +889,34 @@ describe('QuillCursors', () => {
         expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
       });
 
-      it('hides the flag after the hide delay', () => {
+      it('hides the flag after the touch hide delay', () => {
         quill.root.dispatchEvent(touchstart(nearCaret));
 
-        vi.advanceTimersByTime(cursors.options.hideDelayMs - 1);
+        vi.advanceTimersByTime(touchHideDelayMs - 1);
         expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
 
         vi.advanceTimersByTime(1);
         expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
       });
 
-      it('restarts the hide delay on every touch', () => {
-        quill.root.dispatchEvent(touchstart(nearCaret));
-        vi.advanceTimersByTime(cursors.options.hideDelayMs - 1);
+      it('defaults the touch hide delay to the hide delay', () => {
+        cursors.destroy();
+        setUpCursors({hideDelayMs: 2000});
         quill.root.dispatchEvent(touchstart(nearCaret));
 
-        vi.advanceTimersByTime(cursors.options.hideDelayMs - 1);
+        vi.advanceTimersByTime(1999);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
+
+        vi.advanceTimersByTime(1);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
+      });
+
+      it('restarts the touch hide delay on every touch', () => {
+        quill.root.dispatchEvent(touchstart(nearCaret));
+        vi.advanceTimersByTime(touchHideDelayMs - 1);
+        quill.root.dispatchEvent(touchstart(nearCaret));
+
+        vi.advanceTimersByTime(touchHideDelayMs - 1);
         expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
 
         vi.advanceTimersByTime(1);
@@ -918,10 +929,17 @@ describe('QuillCursors', () => {
         cursors.toggleFlag('def', true);
         const newCaret = quill.container.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[1];
 
-        vi.advanceTimersByTime(cursors.options.hideDelayMs);
+        vi.advanceTimersByTime(touchHideDelayMs);
         expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
         expect(newCaret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
       });
+
+      function setUpCursors(options: IQuillCursorsOptions): void {
+        cursors = new QuillCursors(quill, options);
+        cursors.createCursor('abc', 'Iron Man', 'red');
+        caret = quill.container.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
+        vi.spyOn(caret, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 20, 20));
+      }
     });
   });
 
