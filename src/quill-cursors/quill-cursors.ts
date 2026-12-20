@@ -149,7 +149,7 @@ export default class QuillCursors {
   }
 
   private _addDomListener(
-    target: HTMLElement,
+    target: HTMLElement | Document,
     event: string,
     handler: EventListener,
     options?: AddEventListenerOptions,
@@ -186,7 +186,20 @@ export default class QuillCursors {
     // Scroll events from nested elements do not bubble to the editor.
     this._addDomListener(this._editor, 'scroll', this._onScroll, {capture: true, passive: true});
     this._addDomListener(this._editor, 'touchstart', this._handleCursorTouch as EventListener, {passive: true});
+    this._addDomListener(document, 'mouseup', this._onDocumentMouseUp);
   }
+
+  // Quill ends a selection drag on a mouseup inside document.body. A release
+  // outside body (outside the window, or below a short page) targets <html>,
+  // so Quill misses it: it never emits the selection, and ignores
+  // selectionchange until its next mouseup. End the drag for it, as its own
+  // mouseup handler would.
+  private readonly _onDocumentMouseUp = (event: Event): void => {
+    const selection = this.quill.selection;
+    if (!selection.mouseDown || document.body.contains(event.target as Node)) return;
+    selection.mouseDown = false;
+    selection.update(this.quill.constructor.sources.USER);
+  };
 
   private _registerResizeObserver(): void {
     if (this._destroyed || this._isObserving) return;
