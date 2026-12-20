@@ -27,6 +27,7 @@ describe('QuillCursors', () => {
         },
         sources: {
           API: 'api',
+          USER: 'user',
         },
         find: vi.fn(),
       },
@@ -47,6 +48,10 @@ describe('QuillCursors', () => {
       getSelection: (): void => {},
       scroll: {
         descendants: (): any[] => [],
+      },
+      selection: {
+        mouseDown: false,
+        update: vi.fn(),
       },
       on: (): void => {},
       off: (): void => {},
@@ -313,6 +318,41 @@ describe('QuillCursors', () => {
         {index: 10, length: 10},
         'api',
       );
+    });
+  });
+
+  describe('ending a selection drag', () => {
+    let cursors: QuillCursors;
+
+    const releaseOn = (target: EventTarget): void => {
+      target.dispatchEvent(new MouseEvent('mouseup', {bubbles: true}));
+    };
+
+    beforeEach(() => {
+      cursors = new QuillCursors(quill);
+      quill.selection.mouseDown = true;
+    });
+
+    afterEach(() => {
+      cursors.destroy();
+    });
+
+    it('ends it for Quill when released outside the body', () => {
+      releaseOn(document.documentElement);
+      expect(quill.selection.mouseDown).toBe(false);
+      expect(quill.selection.update).toHaveBeenCalledWith('user');
+    });
+
+    it('leaves a release inside the body to Quill', () => {
+      releaseOn(quill.root);
+      expect(quill.selection.mouseDown).toBe(true);
+      expect(quill.selection.update).not.toHaveBeenCalled();
+    });
+
+    it('ignores a release outside the body when Quill is not mid-drag', () => {
+      quill.selection.mouseDown = false;
+      releaseOn(document.documentElement);
+      expect(quill.selection.update).not.toHaveBeenCalled();
     });
   });
 
@@ -934,6 +974,13 @@ describe('QuillCursors', () => {
       quill.constructor.find.mockClear();
       editor.dispatchEvent(new TouchEvent('touchstart'));
       expect(quill.constructor.find).not.toHaveBeenCalled();
+    });
+
+    it('stops ending selection drags after destroy', () => {
+      cursors.destroy();
+      quill.selection.mouseDown = true;
+      document.documentElement.dispatchEvent(new MouseEvent('mouseup', {bubbles: true}));
+      expect(quill.selection.update).not.toHaveBeenCalled();
     });
 
     it('does not toggle cursor flags when touchstart fires after destroy', () => {
