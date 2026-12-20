@@ -1,3 +1,6 @@
+# 6.1.3
+- Fix remote selections going stale when a selection drag ends outside the browser window ([#104](https://github.com/reedsy/quill-cursors/issues/104))
+
 # 6.1.2
 - Reposition remote carets and embed overlays when an element inside the editor scrolls ([#118](https://github.com/reedsy/quill-cursors/pull/118))
 
