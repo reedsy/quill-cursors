@@ -341,6 +341,10 @@ describe('Cursor', () => {
   });
 
   describe('mouse move handlers', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it('add listener to document by mouse over', () => {
       vi.spyOn(document, 'addEventListener');
       const cursor = new Cursor('abc', 'Jane Bloggs', 'red');
@@ -348,7 +352,11 @@ describe('Cursor', () => {
       const container = element.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
       const mouseEvent = new MouseEvent('mouseover');
       container.dispatchEvent(mouseEvent);
-      expect(document.addEventListener).toHaveBeenCalledWith('mousemove', expect.any(Function), {passive: true});
+      expect(document.addEventListener).toHaveBeenCalledWith(
+        'mousemove',
+        expect.any(Function),
+        expect.objectContaining({passive: true}),
+      );
     });
 
     it('keep flag opened if the pointer is near cursor', () => {
@@ -385,6 +393,60 @@ describe('Cursor', () => {
       container.dispatchEvent(mouseEvent);
       document.dispatchEvent(mouseMoveEvent);
       expect(container.classList.contains(Cursor.CONTAINER_NO_POINTER_CLASS)).toBe(false);
+    });
+
+    it('stops listening to mousemove events when a hovered cursor is removed', () => {
+      const cursor = new Cursor('abc', 'Jane Bloggs', 'red');
+      const element = cursor.build(options);
+      const container = element.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
+      const pointerOnCaret = {clientX: 0, clientY: 0};
+      container.dispatchEvent(new MouseEvent('mouseover', pointerOnCaret));
+
+      cursor.remove();
+
+      document.dispatchEvent(new MouseEvent('mousemove', pointerOnCaret));
+      expect(container.classList.contains(Cursor.CONTAINER_NO_POINTER_CLASS)).toBe(false);
+    });
+
+    it('stops listening to mouseover events when the cursor is removed', () => {
+      vi.spyOn(document, 'addEventListener');
+      const cursor = new Cursor('abc', 'Jane Bloggs', 'red');
+      const element = cursor.build(options);
+      const container = element.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
+
+      cursor.remove();
+
+      container.dispatchEvent(new MouseEvent('mouseover'));
+      expect(document.addEventListener).not.toHaveBeenCalled();
+    });
+
+    it('stops listening to mousemove events when a cursor hovered before being built again is removed', () => {
+      const cursor = new Cursor('abc', 'Jane Bloggs', 'red');
+      const firstElement = cursor.build(options);
+      const pointerOnCaret = {clientX: 0, clientY: 0};
+      firstElement.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0]
+        .dispatchEvent(new MouseEvent('mouseover', pointerOnCaret));
+      const element = cursor.build(options);
+      const container = element.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
+
+      cursor.remove();
+
+      document.dispatchEvent(new MouseEvent('mousemove', pointerOnCaret));
+      expect(container.classList.contains(Cursor.CONTAINER_NO_POINTER_CLASS)).toBe(false);
+    });
+
+    it('reacts to hover when a removed cursor is built again', () => {
+      const cursor = new Cursor('abc', 'Jane Bloggs', 'red');
+      cursor.build(options);
+      cursor.remove();
+
+      const element = cursor.build(options);
+      const container = element.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
+      const pointerOnCaret = {clientX: 0, clientY: 0};
+      container.dispatchEvent(new MouseEvent('mouseover', pointerOnCaret));
+      document.dispatchEvent(new MouseEvent('mousemove', pointerOnCaret));
+
+      expect(container.classList.contains(Cursor.CONTAINER_NO_POINTER_CLASS)).toBe(true);
     });
   });
 });
