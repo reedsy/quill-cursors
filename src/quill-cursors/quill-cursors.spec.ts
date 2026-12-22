@@ -853,50 +853,84 @@ describe('QuillCursors', () => {
     });
 
     describe('touch', () => {
-      it('toggles near flags by touchstart event', () => {
-        const cursors = new QuillCursors(quill);
+      const nearCaret = {clientX: 110, clientY: 60};
+      const farFromCaret = {clientX: 300, clientY: 60};
+      let cursors: QuillCursors;
+      let caret: Element;
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        cursors = new QuillCursors(quill, {hideDelayMs: 500});
         cursors.createCursor('abc', 'Iron Man', 'red');
-
-        const cursor = cursors.cursors()[0];
-        vi.spyOn(cursor, 'toggleNearCursor');
-
-        const touch = new TouchEvent('touchstart');
-        const editor = quill.root;
-        editor.dispatchEvent(touch);
-        expect(cursor.toggleNearCursor).toHaveBeenCalled();
+        caret = quill.container.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[0];
+        vi.spyOn(caret, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 20, 20));
       });
 
-      it('hide flags after 2 secs', () => {
-        vi.useFakeTimers();
-        const cursors = new QuillCursors(quill);
-        cursors.createCursor('abc', 'Iron Man', 'red');
-
-        const cursor = cursors.cursors()[0];
-        vi.spyOn(cursor, 'toggleNearCursor');
-        vi.spyOn(cursor, 'toggleFlag');
-
-        const touch = new TouchEvent('touchstart');
-        const editor = quill.root;
-        editor.dispatchEvent(touch);
-        expect(cursor.toggleNearCursor).toHaveBeenCalled();
-
-        vi.runAllTimers();
-
-        expect(cursor.toggleFlag).toHaveBeenCalled();
+      afterEach(() => {
+        vi.useRealTimers();
       });
 
-      it('still hides the flag if its timer was already forgotten', () => {
-        vi.useFakeTimers();
-        const cursors = new QuillCursors(quill);
-        cursors.createCursor('abc', 'Iron Man', 'red');
-        const cursor = cursors.cursors()[0];
-        vi.spyOn(cursor, 'toggleFlag');
+      it('shows the flag when touching near the caret', () => {
+        quill.root.dispatchEvent(touchstart({changed: [nearCaret]}));
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
+      });
 
-        quill.root.dispatchEvent(new TouchEvent('touchstart'));
-        (cursors as any)._touchTimerIds = [];
-        vi.runAllTimers();
+      it('hides the flag when touching away from the caret', () => {
+        cursors.toggleFlag('abc', true);
+        quill.root.dispatchEvent(touchstart({changed: [farFromCaret]}));
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
+      });
 
-        expect(cursor.toggleFlag).toHaveBeenCalledWith(false);
+      it('compares the caret with viewport coordinates when the page is scrolled', () => {
+        const scrolledTouch = {...nearCaret, pageX: nearCaret.clientX, pageY: nearCaret.clientY + 1000};
+        quill.root.dispatchEvent(touchstart({changed: [scrolledTouch]}));
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
+      });
+
+      it('ignores a finger that is already down', () => {
+        quill.root.dispatchEvent(touchstart({changed: [farFromCaret], alreadyDown: [nearCaret]}));
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
+      });
+
+      it.each([
+        ['first', [nearCaret, farFromCaret]],
+        ['second', [farFromCaret, nearCaret]],
+      ])('shows the flag when the %s of two simultaneous touches is near the caret', (_, touches) => {
+        quill.root.dispatchEvent(touchstart({changed: touches}));
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
+      });
+
+      it('hides the flag after the hide delay', () => {
+        quill.root.dispatchEvent(touchstart({changed: [nearCaret]}));
+
+        vi.advanceTimersByTime(cursors.options.hideDelayMs - 1);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
+
+        vi.advanceTimersByTime(1);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
+      });
+
+      it('restarts the hide delay on every touch', () => {
+        quill.root.dispatchEvent(touchstart({changed: [nearCaret]}));
+        vi.advanceTimersByTime(cursors.options.hideDelayMs - 1);
+        quill.root.dispatchEvent(touchstart({changed: [nearCaret]}));
+
+        vi.advanceTimersByTime(cursors.options.hideDelayMs - 1);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
+
+        vi.advanceTimersByTime(1);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
+      });
+
+      it('does not hide the flag of a cursor created after the touch', () => {
+        quill.root.dispatchEvent(touchstart({changed: [nearCaret]}));
+        cursors.createCursor('def', 'Thor', 'blue');
+        cursors.toggleFlag('def', true);
+        const newCaret = quill.container.getElementsByClassName(Cursor.CARET_CONTAINER_CLASS)[1];
+
+        vi.advanceTimersByTime(cursors.options.hideDelayMs);
+        expect(caret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(false);
+        expect(newCaret.classList.contains(Cursor.CONTAINER_HOVER_CLASS)).toBe(true);
       });
     });
   });
@@ -932,7 +966,7 @@ describe('QuillCursors', () => {
     it('stops listening to touchstart events after destroy', () => {
       cursors.destroy();
       quill.constructor.find.mockClear();
-      editor.dispatchEvent(new TouchEvent('touchstart'));
+      editor.dispatchEvent(touchstart());
       expect(quill.constructor.find).not.toHaveBeenCalled();
     });
 
@@ -941,7 +975,7 @@ describe('QuillCursors', () => {
       const cursor = cursors.createCursor('abc', 'Jane', 'red');
       vi.spyOn(cursor, 'toggleNearCursor');
       cursors.destroy();
-      editor.dispatchEvent(new TouchEvent('touchstart'));
+      editor.dispatchEvent(touchstart());
       vi.runAllTimers();
       expect(cursor.toggleNearCursor).not.toHaveBeenCalled();
       vi.useRealTimers();
@@ -1026,7 +1060,7 @@ describe('QuillCursors', () => {
       vi.useFakeTimers();
       const cursor = cursors.createCursor('abc', 'Jane', 'red');
       vi.spyOn(cursor, 'toggleFlag');
-      editor.dispatchEvent(new TouchEvent('touchstart'));
+      editor.dispatchEvent(touchstart());
       cursors.destroy();
       vi.runAllTimers();
       expect(cursor.toggleFlag).not.toHaveBeenCalled();
@@ -1178,11 +1212,21 @@ describe('QuillCursors', () => {
         const localCursors = new QuillCursors(quill);
         const cursor = localCursors.createCursor('abc', 'Jane', 'red');
         vi.spyOn(cursor, 'toggleNearCursor');
-        editor.dispatchEvent(new TouchEvent('touchstart'));
+        editor.dispatchEvent(touchstart());
         expect(cursor.toggleNearCursor).not.toHaveBeenCalled();
       });
     });
   });
+
+  function touchstart({
+    changed = [{clientX: 0, clientY: 0}],
+    alreadyDown = [],
+  }: {changed?: Partial<Touch>[]; alreadyDown?: Partial<Touch>[]} = {}): TouchEvent {
+    return new TouchEvent('touchstart', {
+      touches: [...alreadyDown, ...changed] as Touch[],
+      changedTouches: changed as Touch[],
+    });
+  }
 
   function createLeaf(tag?: string): any[] {
     const domNode = tag ? document.createElement(tag) : document.createTextNode('');

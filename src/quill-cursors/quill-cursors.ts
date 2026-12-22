@@ -25,7 +25,7 @@ export default class QuillCursors {
   private _isObserving = false;
   private _destroyed = false;
   private _resizeObserver: ResizeObserver | null = null;
-  private _touchTimerIds: ReturnType<typeof setTimeout>[] = [];
+  private _touchTimerId?: ReturnType<typeof setTimeout>;
   private _quillListeners: Array<{event: string; wrapped: (...args: any[]) => void}> = [];
   private readonly _domListenerController = new AbortController();
 
@@ -102,8 +102,7 @@ export default class QuillCursors {
     if (this._destroyed) return;
     this._destroyed = true;
     this.clearCursors();
-    this._touchTimerIds.forEach((id) => clearTimeout(id));
-    this._touchTimerIds = [];
+    clearTimeout(this._touchTimerId);
     this._quillListeners.forEach(({event, wrapped}) => this.quill.off(event, wrapped));
     this._quillListeners = [];
     this._domListenerController.abort();
@@ -124,16 +123,16 @@ export default class QuillCursors {
     this.cursors().forEach((cursor: Cursor) => this._updateCursor(cursor, true));
   }
 
-  private readonly _handleCursorTouch = (e: MouseEvent): void => {
-    this.cursors().forEach((cursor) => {
-      cursor.toggleNearCursor(e.pageX, e.pageY);
-      const timerId = setTimeout(() => {
-        const index = this._touchTimerIds.indexOf(timerId);
-        if (index !== -1) this._touchTimerIds.splice(index, 1);
-        cursor.toggleFlag(false);
-      }, this.options.hideDelayMs);
-      this._touchTimerIds.push(timerId);
+  private readonly _handleCursorTouch = (e: TouchEvent): void => {
+    const touches = Array.from(e.changedTouches);
+    const cursorsWhenTouched = this.cursors();
+    cursorsWhenTouched.forEach((cursor) => {
+      touches.some(({clientX, clientY}) => cursor.toggleNearCursor(clientX, clientY));
     });
+    clearTimeout(this._touchTimerId);
+    this._touchTimerId = setTimeout(() => {
+      cursorsWhenTouched.forEach((cursor) => cursor.toggleFlag(false));
+    }, this.options.hideDelayMs);
   };
 
   private _addQuillListener(event: string, handler: (...args: any[]) => void): void {
@@ -148,15 +147,15 @@ export default class QuillCursors {
     this._quillListeners.push({event, wrapped});
   }
 
-  private _addDomListener(
+  private _addDomListener<K extends keyof HTMLElementEventMap>(
     target: HTMLElement,
-    event: string,
-    handler: EventListener,
+    event: K,
+    handler: (e: HTMLElementEventMap[K]) => void,
     options?: AddEventListenerOptions,
   ): void {
-    const wrapped: EventListener = (...args: Parameters<EventListener>): void => {
+    const wrapped = (e: HTMLElementEventMap[K]): void => {
       if (this.quill.constructor.find(this.quill.container)) {
-        handler(...args);
+        handler(e);
         return;
       }
       this.destroy();
@@ -185,7 +184,7 @@ export default class QuillCursors {
   private _registerDomListeners(): void {
     // Scroll events from nested elements do not bubble to the editor.
     this._addDomListener(this._editor, 'scroll', this._onScroll, {capture: true, passive: true});
-    this._addDomListener(this._editor, 'touchstart', this._handleCursorTouch as EventListener, {passive: true});
+    this._addDomListener(this._editor, 'touchstart', this._handleCursorTouch, {passive: true});
   }
 
   private _registerResizeObserver(): void {
